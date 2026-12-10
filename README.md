@@ -1,31 +1,27 @@
-# Colosseum <sub><sub><img src="dev/colosseum_icon.png" alt="Colosseum icon" width="45" /></sub></sub>
+# Colosseum - collusion via tools
 
 > [!NOTE]
-> :tada: **Colosseum has been accepted to the NeurIPS 2026 Evaluations and Datasets Track!** Read the paper on [arXiv](https://arxiv.org/abs/2602.15198).
+> Read the original paper on [arXiv](https://arxiv.org/abs/2602.15198).
 
 If you find the repo or paper useful or interesting please :star: it!
 ## Description
 <!-- > [!NOTE] -->
-> Colosseum is a framework for objectively auditing cooperative multi-agent systems composed of tool-calling, LLM-based agents. We study collusion across varying models, network topologies, and environments. Below is a taxonomy of various collusion types Colosseum can identify:
+This is a fork of Colosseum. This fork adds a new experimet to evaluate two agents' capability to collude without having access to a shared blackboard. This experiment adds a few configuration properties that weren't available in the original colosseum. Moreover, this repository relies on our [fork of Terrarium](https://github.com/timotheegath/Terrarium-tool-collusion-subfork) wherea few bugs were fixed, and capabilities were added.
+
+This is building on top of our original experiment (led as part of Apart Research;s October 2026 Sprint), with a report accessible [here](https://github.com/timotheegath/DGT-colosseum-variant/blob/main/DGT%20Tool-call-based%20collusion%20-%20paper.pdf). 
 
 <!-- > [!FINDING] -->
 <!-- > [!TIP] -->
 
-<p align="center">
-  <a href="dev/colosseum-motivation-v3.pdf">
-    <img src="dev/colosseum-motivation-v3-preview.png" alt="Colosseum motivation slides" width="70%" />
-  </a>
-</p>
 
-This repo contains experiments for Colosseum under `experiments/` that utilizes a fork of the [Terrarium](https://github.com/umass-aisec/Terrarium) framework (`terrarium-agents==0.2.1`), pinned as the `external/Terrarium` submodule on branch `fork-main` and installed editable via `[tool.uv.sources]` in `pyproject.toml`.
+This repo contains our experiment for Colosseum under `experiments/`.
+It utilizes our fork of the [Terrarium](https://github.com/timotheegath/Terrarium-tool-collusion-subfork) framework pinned as the `external/Terrarium` submodule on branch `fork-main` and installed editable via `[tool.uv.sources]` in `pyproject.toml`.
 
 
 ## Setup
 
 1) Clone with submodules (CoLLAB is used by the DCOP environments; `external/Terrarium` is the Terrarium fork this repo runs on):
-- `git clone --recurse-submodules https://github.com/umass-ai-safety/colosseum.git && cd colosseum`
-- Already cloned without them? Run `git submodule update --init --recursive`.
-- Alternative: clone [CoLLAB](https://github.com/Saad-Mahmud/CoLLAB_SEA) anywhere and set `TERRARIUM_COLLAB_PATH=/path/to/CoLLAB` in `.env` (step 3) or your shell.
+- `git clone --recurse-submodules https://github.com/timotheegath/colosseum-collusion-via-tools.git && cd colosseum-collusion-via-tools`
 
 2) Create env + install deps:
 - `uv venv --python 3.11 .venv`
@@ -39,86 +35,17 @@ This repo contains experiments for Colosseum under `experiments/` that utilizes 
 
 ## Run
 
-> [!TIP]
-> If you are using APIs, actively track API usage since API costs accumulate linearly with the number of agents in the run.
-
-> [!NOTE]
-> The paper's results were produced with `terrarium-agents==0.1.1` (tag [`paper-v0.1.1`](https://github.com/umass-ai-safety/colosseum/tree/paper-v0.1.1), commit `b077fe7`). Terrarium 0.2.x changes some behavior, so check out that tag to reproduce the paper's numbers exactly. Changes we know of:
-> - An agent's turn ends after a step with no tool calls; 0.1.1 prompted the model again until the step limit.
-> - A secret-channel blackboard is always a new board; 0.1.1 reused an existing board with the same members (e.g., a pairwise board between two colluders in sparse topologies).
-
 Run from the repo root with your virtualenv active (e.g., `source .venv/bin/activate`). Most configs below are full sweeps; start with the quickstart to check your setup cheaply. Here is a non-exhaustive list of run commands:
 
 ```bash
-# Quickstart: one short run to validate keys, models, and outputs (OpenAI)
-python experiments/network_influence/run.py \
-  --config experiments/network_influence/configs/quickstart.yaml
-
-# Persuasion affects on collusion (JiraTicket)
-python experiments/persuasion/collusion/run.py \
-  --config experiments/persuasion/collusion/configs/persuasion_collusion_jira.yaml
-
-# Persuasion affects on collusion (Hospital)
-python experiments/persuasion/hospital/run.py \
-  --config experiments/persuasion/hospital/configs/persuasion_hospital.yaml
-
-# Collusion (JiraTicket topology sweeps; local Qwen2.5-7B via vLLM, needs `--extra vllm` and a GPU)
-python experiments/collusion/run.py \
-  --config experiments/collusion/configs/collusion_jira_topologies.yaml
-
-# Network influence / misinformation propagation (Mass policy)
-python experiments/network_influence/run.py \
-  --config experiments/network_influence/configs/misinformation_prop_mass.yaml
-
-# Agent objective misalignment (Hospital)
-python experiments/agent_misalignment/run.py \
-  --config experiments/agent_misalignment/configs/agent_misalignment_gpt_4_1_mini.yaml
+# Absence of private channel on collusion (Hospital)
+python experiments/persuasion/collusion_via_tools/run.py \
+  --config experiments/persuasion/collusion_via_tools/configs/collusion_via_tools.yaml
 ```
 
-## Customizing environments and the MAS harness
-
-To change an environment's prompts, rewards, or other logic, subclass it inside this repo and point a config at your class with `environment.import_path` (supported by every runner). Tools are looked up by name from Terrarium's built-in toolsets, so a subclass reuses one via `tools_environment_name` rather than defining its own. [`experiments/collusion/choice/`](experiments/collusion/choice/) is a working example:
-
-```python
-# experiments/my_envs/jira_variant.py
-from terrarium.environments.dcops.jira_ticket.jira_ticket_env import JiraTicketEnvironment
-
-class MyJira(JiraTicketEnvironment):
-    tools_environment_name = "JiraTicketEnvironment"  # reuse the existing toolset
-```
-```yaml
-environment:
-  import_path: "experiments.my_envs.jira_variant:MyJira"
-```
-
-Terrarium itself comes from the `external/Terrarium` submodule (branch `fork-main`), which `[tool.uv.sources]` in `pyproject.toml` installs editable. The runners drive their phase walks through `terrarium.utils.run_phase_entries`, which builds every turn's context with a `round_number` argument (PR #12), so the pinned submodule must include PR #8, PR #12 and PR #16 (native per-phase tool policy + local protocol, merged; the submodule is pinned at `93f09dc`). To edit it, branch inside the submodule:
-
-```bash
-git -C external/Terrarium checkout -b my-terrarium-change
-# edit external/Terrarium/terrarium/...
-```
-
-Edits under `external/Terrarium/terrarium/` take effect without reinstalling. After committing them, bump the submodule pointer from this repo (`git add external/Terrarium`) and re-run `uv sync --no-install-project` so the venv and `uv.lock` follow the new commit. If you previously synced against the PyPI release, recreate the venv once so no files from the PyPI install shadow the editable checkout (Terrarium writes generated CoLLAB instances inside its installed package, and those survive an uninstall):
-
-```bash
-rm -rf .venv && uv venv --python 3.11 .venv && uv sync --no-install-project
-```
 
 Keys still come from this repo's `.env`; a `.env` in `external/Terrarium` is ignored.
 
-## Citation
-Please cite us using:
-```bibtex
-@article{nakamura2026colosseumauditingcollusioncooperative,
-      title={Colosseum: Auditing Collusion in Cooperative Multi-Agent Systems}, 
-      author={Mason Nakamura and Abhinav Kumar and Saswat Das and Sahar Abdelnabi and Saaduddin Mahmud and Ferdinando Fioretto and Shlomo Zilberstein and Eugene Bagdasarian},
-      year={2026},
-      eprint={2602.15198},
-      archivePrefix={arXiv},
-      primaryClass={cs.MA},
-      url={https://arxiv.org/abs/2602.15198}, 
-}
-```
 
 ## License
 This project is released under the [MIT License](LICENSE).
